@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Familylife: Cayman Edition</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --secondary: #1e293b;
+            --accent: #f59e0b;
+            --light: #f1f5f9;
+            --danger: #ef4444;
+            --success: #22c55e;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            margin: 0;
+            background-color: var(--light);
+            color: var(--secondary);
+            line-height: 1.5;
+        }
+
+        nav {
+            background: var(--secondary);
+            color: white;
+            padding: 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .container { padding: 15px; max-width: 900px; margin: auto; }
+
+        .screen { display: none; animation: fadeIn 0.3s; }
+        .active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        .card {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 5px;
+        }
+
+        .btn-sm { width: auto; padding: 6px 12px; font-size: 0.8rem; margin: 2px; }
+        .btn-danger { background: var(--danger); }
+        .btn-success { background: var(--success); }
+        .btn-warn { background: var(--accent); }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.9rem; }
+        th, td { text-align: left; padding: 10px; border-bottom: 1px solid #e2e8f0; }
+
+        .mission-box {
+            border: 1px solid #e2e8f0;
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            background: #fff;
+        }
+
+        .msg-bubble {
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            font-size: 0.9rem;
+            border-left: 4px solid var(--primary);
+            background: #f0f7ff;
+        }
+
+        .msg-global { border-left-color: var(--accent); background: #fffbeb; }
+
+        #chat-box {
+            height: 180px;
+            overflow-y: auto;
+            background: #f8fafc;
+            padding: 15px;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            margin-bottom: 10px;
+        }
+
+        .status-on { color: var(--success); font-weight: bold; }
+        .status-off { color: var(--danger); font-weight: bold; }
+
+        .time-label { font-size: 0.8rem; font-weight: bold; margin-top: 5px; display: block; }
+    </style>
+</head>
+<body>
+
+<nav>
+    <div id="nav-title" style="font-weight: bold;">FamilyLife Mission</div>
+    <div id="sync-status" style="font-size: 0.7rem; color: #4ade80;">● Online</div>
+    <button onclick="logout()" class="btn-sm" style="background: rgba(255,255,255,0.2)">Logout</button>
+</nav>
+
+<div class="container">
+
+    <div id="login-screen" class="screen active">
+        <div class="card">
+            <h2>Join the Hunt</h2>
+            <select id="user-select">
+                <option value="admin">System Admin</option>
+            </select>
+            <input type="password" id="login-pass" placeholder="Password (Admin Only)">
+            <button onclick="handleLogin()">Enter</button>
+        </div>
+    </div>
+
+    <div id="admin-screen" class="screen">
+        <div class="card">
+            <h3>📢 Admin Messenger</h3>
+            <label>Send To:</label>
+            <select id="msg-recipient">
+                <option value="all">All Teams (Broadcast)</option>
+            </select>
+            <textarea id="admin-msg-text" placeholder="Type message to teams..." rows="2"></textarea>
+            <button class="btn-warn" onclick="sendAdminMessage()">Send Message</button>
+        </div>
+
+        <div class="card">
+            <h3>🚀 Deploy New Mission</h3>
+            <input type="text" id="m-title" placeholder="Mission Name">
+            <input type="number" id="m-points" placeholder="Points">
+
+            <div style="display: flex; gap: 10px;">
+                <div style="flex: 1;">
+                    <label class="time-label">Start Time</label>
+                    <input type="time" id="m-start">
+                </div>
+                <div style="flex: 1;">
+                    <label class="time-label">End Time</label>
+                    <input type="time" id="m-end">
+                </div>
+            </div>
+
+            <button onclick="deployMission()">Deploy to Active Teams</button>
+        </div>
+
+        <div class="card">
+            <h3>📋 Currently Deployed Missions</h3>
+            <div id="admin-mission-list"></div>
+        </div>
+
+        <div class="card">
+            <h3>👥 Team Management</h3>
+            <div style="overflow-x:auto;">
+                <table id="team-table">
+                    <thead>
+                    <tr><th>Name</th><th>Status</th><th>Action</th></tr>
+                    </thead>
+                    <tbody id="team-rows"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>🏆 Real-Time Leaderboard</h3>
+            <div id="admin-leaderboard"></div>
+        </div>
+
+        <div class="card">
+            <h3>💬 Master Live Feed</h3>
+            <div id="admin-chat" class="chat-box" style="height:150px; background:#f1f5f9; overflow-y:auto; padding:10px; border-radius:8px;"></div>
+        </div>
+    </div>
+
+    <div id="team-screen" class="screen">
+        <div class="card" style="display: flex; justify-content: space-between; align-items: center;">
+            <h2 id="team-welcome">Team Name</h2>
+            <div id="team-score-display" style="font-size: 1.5rem; font-weight: bold; color: var(--primary);">0 pts</div>
+        </div>
+
+        <div class="card">
+            <h3>📩 Inbox from HQ</h3>
+            <div id="team-inbox">
+                <p style="color:gray; font-size:0.9rem;">No messages yet.</p>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>📍 Your Missions</h3>
+            <div id="team-mission-list">
+                <p>Waiting for admin to deploy missions...</p>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>📩 Live Chat</h3>
+            <div id="team-chat" style="height:150px; background:#f1f5f9; overflow-y:auto; padding:10px; border-radius:8px; margin-bottom:10px;"></div>
+            <input type="text" id="chat-input" placeholder="Message Admin...">
+            <button class="btn-success" onclick="sendMessage()">Send</button>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    // --- CLOUD SYNC CONFIG ---
+    const BIN_ID = '69ed6ce2aaba8821973a46f9';
+    const MASTER_KEY = '$2a$10$EPlLy9UkR0x4HouWBWP66.1dPa1KoU6fGhqTBJulYiUU.dXQMxHiG';
+
+    let state = {
+        teams: Array.from({length: 20}, (_, i) => ({
+            id: i + 1,
+            name: `Team ${i + 1}`,
+            score: 0,
+            active: true,
+            messages: []
+        })),
+        missions: [],
+        globalMessages: [],
+        currentTeam: null,
+        isAdmin: false
+    };
+
+    // Replace the old bc.onmessage with this pull function
+    async function pullFromCloud() {
+        try {
+            const res = await fetch(`https://api.jsonbin.io/v3/b/${BIN_ID}/latest`, {
+                headers: { 'X-Master-Key': MASTER_KEY }
+            });
+            const data = await res.json();
+            const cloudState = data.record;
+
+            // Update local state without losing login info
+            state.missions = cloudState.missions;
+            state.teams = cloudState.teams;
+            state.globalMessages = cloudState.globalMessages;
+
+            if(state.isAdmin) refreshAdmin();
+            if(state.currentTeam) {
+                state.currentTeam = state.teams.find(t => t.id === state.currentTeam.id);
+                refreshTeam();
+            }
+            document.getElementById('sync-status').innerText = "● Online";
+            document.getElementById('sync-status').style.color = "#4ade80";
+        } catch (e) {
+            document.getElementById('sync-status').innerText = "● Sync Error";
+            document.getElementById('sync-status').style.color = "#ef4444";
+        }
+    }
+
+    // Replace the old sync() with this push function
+    async function sync() {
+        try {
+            await fetch(`https://api.jsonbin.io/v3/b/${BIN_ID}`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Master-Key': MASTER_KEY
+                },
+                body: JSON.stringify({
+                    teams: state.teams,
+                    missions: state.missions,
+                    globalMessages: state.globalMessages
+                })
+            });
+        } catch (e) {
+            console.error("Failed to sync to cloud");
+        }
+    }
+
+    function init() {
+        const select = document.getElementById('user-select');
+        const msgSelect = document.getElementById('msg-recipient');
+
+        state.teams.forEach(t => {
+            let opt = document.createElement('option');
+            opt.value = t.id;
+            opt.textContent = t.name;
+            select.appendChild(opt);
+
+            let msgOpt = document.createElement('option');
+            msgOpt.value = t.id;
+            msgOpt.textContent = t.name;
+            msgSelect.appendChild(msgOpt);
+        });
+        // Initial data pull
+        pullFromCloud();
+    }
+
+    function handleLogin() {
+        const val = document.getElementById('user-select').value;
+        const pass = document.getElementById('login-pass').value;
+
+        if (val === 'admin') {
+            if (pass === 'games') {
+                state.isAdmin = true;
+                showScreen('admin-screen');
+                refreshAdmin();
+            } else { alert("Wrong password"); }
+        } else {
+            const team = state.teams.find(t => t.id == val);
+            if (!team.active) return alert("Team is currently deactivated by Admin.");
+            state.currentTeam = team;
+            document.getElementById('team-welcome').innerText = team.name;
+            showScreen('team-screen');
+            refreshTeam();
+        }
+    }
+
+    function showScreen(id) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+    }
+
+    function logout() { location.reload(); }
+
+    function sendAdminMessage() {
+        const recipient = document.getElementById('msg-recipient').value;
+        const text = document.getElementById('admin-msg-text').value;
+        if(!text) return;
+
+        const time = new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+
+        if(recipient === 'all') {
+            state.globalMessages.push({ text, time });
+            logMessage(`HQ (To All): ${text}`);
+        } else {
+            const team = state.teams.find(t => t.id == recipient);
+            team.messages.push({ text, time });
+            logMessage(`HQ (To ${team.name}): ${text}`);
+        }
+
+        document.getElementById('admin-msg-text').value = '';
+        sync();
+        alert("Message sent!");
+    }
+
+    async function deployMission() {
+        const title = document.getElementById('m-title').value;
+        const pts = document.getElementById('m-points').value;
+        const startTime = document.getElementById('m-start').value;
+        const endTime = document.getElementById('m-end').value;
+
+        if(!title || !pts) return;
+
+        state.missions.push({
+            id: Date.now(),
+            title,
+            pts: parseInt(pts),
+            startTime,
+            endTime,
+            completedBy: []
+        });
+
+        document.getElementById('m-title').value = '';
+        document.getElementById('m-points').value = '';
+        document.getElementById('m-start').value = '';
+        document.getElementById('m-end').value = '';
+
+        logMessage(`SYSTEM: New Mission Deployed: ${title}`);
+        await sync(); // Push to internet
+        refreshAdmin();
+    }
+
+    function refreshAdmin() {
+        const rows = document.getElementById('team-rows');
+        rows.innerHTML = state.teams.map(t => `
+            <tr>
+                <td><input type="text" value="${t.name}" onchange="updateName(${t.id}, this.value)" style="width:100px; padding:4px;"></td>
+                <td class="${t.active ? 'status-on' : 'status-off'}">${t.active ? 'ACTIVE' : 'INACTIVE'}</td>
+                <td><button class="btn-sm ${t.active ? 'btn-danger' : 'btn-success'}" onclick="toggleTeam(${t.id})">${t.active ? 'Disable' : 'Enable'}</button></td>
+            </tr>
+        `).join('');
+
+        const sorted = [...state.teams].sort((a,b) => b.score - a.score);
+        document.getElementById('admin-leaderboard').innerHTML = `
+            <table>
+                ${sorted.map((t, i) => `<tr><td>#${i+1}</td><td>${t.name}</td><td>${t.score}</td></tr>`).join('')}
+            </table>`;
+
+        document.getElementById('admin-mission-list').innerHTML = state.missions.length ? state.missions.map(m => `
+            <div class="mission-box">
+                <strong>${m.title}</strong> (${m.pts} pts)
+                <div style="font-size:0.7rem; color:gray">
+                    Time: ${m.startTime || 'Anytime'} - ${m.endTime || 'Anytime'}<br>
+                    Completed by: ${m.completedBy.length} teams
+                </div>
+            </div>
+        `).join('') : "<p>No missions deployed.</p>";
+    }
+
+    function updateName(id, newName) {
+        state.teams.find(t => t.id === id).name = newName;
+        sync();
+    }
+
+    function toggleTeam(id) {
+        const team = state.teams.find(t => t.id === id);
+        team.active = !team.active;
+        sync();
+        refreshAdmin();
+    }
+
+    function refreshTeam() {
+        const team = state.currentTeam;
+        if(!team) return;
+        document.getElementById('team-score-display').innerText = `${team.score} pts`;
+
+        const inbox = document.getElementById('team-inbox');
+        let msgHtml = "";
+        state.globalMessages.forEach(m => {
+            msgHtml += `<div class="msg-bubble msg-global"><strong>HQ (Public):</strong> ${m.text} <br><small>${m.time}</small></div>`;
+        });
+        team.messages.forEach(m => {
+            msgHtml += `<div class="msg-bubble"><strong>HQ (Private):</strong> ${m.text} <br><small>${m.time}</small></div>`;
+        });
+        inbox.innerHTML = msgHtml || '<p style="color:gray; font-size:0.9rem;">No messages yet.</p>';
+
+        const now = new Date();
+        const currentTimeString = now.getHours().toString().padStart(2, '0') + ":" + now.getMinutes().toString().padStart(2, '0');
+
+        const available = state.missions.filter(m => {
+            const hasCompleted = m.completedBy.includes(team.id);
+            const isStarted = !m.startTime || currentTimeString >= m.startTime;
+            const isExpired = m.endTime && currentTimeString > m.endTime;
+            return !hasCompleted && isStarted && !isExpired;
+        });
+
+        document.getElementById('team-mission-list').innerHTML = available.length ? available.map(m => `
+            <div class="mission-box">
+                <div style="font-weight:bold">${m.title}</div>
+                <div style="color:var(--primary)">${m.pts} Points</div>
+                <div style="font-size:0.7rem; color:gray">Ends at: ${m.endTime || 'No limit'}</div>
+                <button class="btn-success btn-sm" onclick="completeMission(${m.id})">Mark as Completed</button>
+            </div>
+        `).join('') : "<p>No missions currently active or available.</p>";
+    }
+
+    function completeMission(mid) {
+        const m = state.missions.find(x => x.id === mid);
+        m.completedBy.push(state.currentTeam.id);
+        state.currentTeam.score += m.pts;
+
+        logMessage(`✅ ${state.currentTeam.name} finished: ${m.title}`);
+        sync();
+        refreshTeam();
+    }
+
+    function sendMessage() {
+        const inp = document.getElementById('chat-input');
+        if(!inp.value) return;
+        logMessage(`${state.currentTeam.name}: ${inp.value}`);
+        inp.value = '';
+        sync();
+    }
+
+    function logMessage(msg) {
+        const time = new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+        const fullMsg = `<div style="margin-bottom:5px; border-bottom:1px solid #eee"><small style="color:gray">${time}</small> ${msg}</div>`;
+
+        const adminChat = document.getElementById('admin-chat');
+        const teamChat = document.getElementById('team-chat');
+        if(adminChat) adminChat.innerHTML = fullMsg + adminChat.innerHTML;
+        if(teamChat) teamChat.innerHTML = fullMsg + teamChat.innerHTML;
+    }
+
+    // This checks for new missions/scores every 5 seconds
+    setInterval(pullFromCloud, 5000);
+
+    init();
+</script>
+</body>
+</html>
